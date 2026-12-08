@@ -12,7 +12,7 @@ using GTA.Native;
 public class CustomFPV : Script
 {
     int cam; bool active;
-    float eyeForward = 0.18f, eyeUp = 0.02f, fovOverride = 0f, nearClip = 0.08f, velocityLead = 0.03f, leadCap = 0.25f, zoomAimFov = 42f, aimRight = 0f, lockMode = 1f, lockAngle = 75f, vergenceDepth = 50f, aimYawDeg = 0f, aimPitchDeg = 0f;
+    float eyeForward = 0.18f, eyeUp = 0.02f, fovOverride = 0f, nearClip = 0.08f, velocityLead = 0.03f, leadCap = 0.25f, zoomAimFov = 42f, aimRight = 0f, lockMode = 1f, lockAngle = 75f, vergenceDepth = 50f, aimYawDeg = 0f, aimPitchDeg = 0f, snapBlend = 1f;
     float yawOffset0; bool yawSynced; float dbgFov, dbgCorr; bool dbgArmed;
     string log;
     readonly string iniPath;
@@ -22,8 +22,8 @@ public class CustomFPV : Script
 
     // menu state
     bool menuOpen; int menuIdx; long pDownAt; bool pHeld;
-    static readonly string[] Names = { "eyeForward", "eyeUp", "fov", "nearClip", "velocityLead", "leadCap", "zoomAimFov", "aimRight", "lockMode", "lockAngle", "vergenceDepth", "aimYawDeg", "aimPitchDeg" };
-    static readonly float[] Steps = { 0.01f, 0.01f, 1f, 0.01f, 0.005f, 0.05f, 1f, 0.005f, 1f, 5f, 5f, 0.1f, 0.1f };
+    static readonly string[] Names = { "eyeForward", "eyeUp", "fov", "nearClip", "velocityLead", "leadCap", "zoomAimFov", "aimRight", "lockMode", "lockAngle", "vergenceDepth", "aimYawDeg", "aimPitchDeg", "snapBlend" };
+    static readonly float[] Steps = { 0.01f, 0.01f, 1f, 0.01f, 0.005f, 0.05f, 1f, 0.005f, 1f, 5f, 5f, 0.1f, 0.1f, 0.05f };
 
     public CustomFPV()
     {
@@ -57,7 +57,8 @@ public class CustomFPV : Script
             case 9: return lockAngle;
             case 10: return vergenceDepth;
             case 11: return aimYawDeg;
-            default: return aimPitchDeg;
+            case 12: return aimPitchDeg;
+            default: return snapBlend;
         }
     }
 
@@ -77,7 +78,8 @@ public class CustomFPV : Script
             case 9: lockAngle = v; break;
             case 10: vergenceDepth = v; break;
             case 11: aimYawDeg = v; break;
-            default: aimPitchDeg = v; break;
+            case 12: aimPitchDeg = v; break;
+            default: snapBlend = v < 0f ? 0f : (v > 1f ? 1f : v); break;
         }
     }
 
@@ -261,6 +263,7 @@ public class CustomFPV : Script
             GTA.Native.Pointer rx = typeof(float), ry = typeof(float), rz = typeof(float);
             Function.Call("GET_CAM_ROT", gc, rx, ry, rz);
             float ax = (float)rx, ay = (float)ry, az = (float)rz;
+            bool zooming = false;
 
             // neck lock: deviation between camera yaw and body heading, self-calibrated at activation
             if ((int)lockMode != 0)
@@ -335,7 +338,6 @@ public class CustomFPV : Script
                 anchorValid = false;
                 Vector3 head = me.GetBonePosition(Bone.Head);
 
-                bool zooming = false;
                 if (Armed(me))
                 {
                     GTA.Native.Pointer zcx = typeof(float), zcy = typeof(float), zcz = typeof(float);
@@ -356,9 +358,11 @@ public class CustomFPV : Script
                     float depth = (head.X - cx) * fx + (head.Y - cy) * fy + (head.Z - cz) * fz;
                     if (depth < 0.3f) depth = 0.3f;
                     depth += eyeForward;
-                    ex = cx + fx * depth;
-                    ey = cy + fy * depth;
-                    ez = cz + fz * depth + eyeUp;
+                    float sx = cx + fx * depth, sy = cy + fy * depth, sz = cz + fz * depth;
+                    // snapBlend 1 = pure ballistic truth, lower = drift back toward natural head position
+                    ex = head.X + (sx - head.X) * snapBlend;
+                    ey = head.Y + (sy - head.Y) * snapBlend;
+                    ez = head.Z + (sz - head.Z) * snapBlend;
                 }
                 else
                 {
@@ -380,7 +384,7 @@ public class CustomFPV : Script
             // vergence correction while armed: bullets fly along the game camera's aim ray and
             // pass through one exact point at vergenceDepth - rotate the view to centre that point
             dbgArmed = Armed(me);
-            if (dbgArmed)
+            if (dbgArmed && !zooming)
             {
                 float azBefore = az;
                 GTA.Native.Pointer cpx = typeof(float), cpy = typeof(float), cpz = typeof(float);
@@ -400,12 +404,12 @@ public class CustomFPV : Script
 
             // lateral calibration: shift eye perpendicular to aim (aimRight menu tunable)
             float rxv = (float)Math.Cos(h), ryv = (float)Math.Sin(h);
-            ex += rxv * aimRight; ey += ryv * aimRight;
+            if (!zooming) { ex += rxv * aimRight; ey += ryv * aimRight; }
 
             Function.Call("ACTIVATE_SCRIPTED_CAMS", true, true);
             Function.Call("SET_CAM_ACTIVE", cam, true);
             Function.Call("SET_CAM_POS", cam, ex, ey, ez);
-            if (dbgArmed) { az += aimYawDeg; ax += aimPitchDeg; }
+            if (dbgArmed && !zooming) { az += aimYawDeg; ax += aimPitchDeg; }
             Function.Call("SET_CAM_ROT", cam, ax, ay, az);
             Function.Call("SET_CAM_FOV", cam, fov);
             Function.Call("SET_CAM_NEAR_CLIP", cam, nearClip);
