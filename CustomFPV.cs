@@ -246,6 +246,7 @@ public class CustomFPV : Script
             float fx = (float)(-Math.Sin(h) * Math.Cos(p));
             float fy = (float)(Math.Cos(h) * Math.Cos(p));
             float fz = (float)Math.Sin(p);
+            float fxh = (float)(-Math.Sin(h)), fyh = (float)Math.Cos(h); // yaw-only rail: forward offset never dives with pitch
 
             int car = CarOf(me);
             float ex, ey, ez;
@@ -271,9 +272,9 @@ public class CustomFPV : Script
                 GTA.Native.Pointer hx = typeof(float), hy = typeof(float), hz = typeof(float);
                 Function.Call("GET_OFFSET_FROM_CAR_GIVEN_WORLD_COORDS", car, headNow.X, headNow.Y, headNow.Z, hx, hy, hz);
                 Function.Call("GET_OFFSET_FROM_CAR_IN_WORLD_COORDS", car, (float)hx, (float)hy, (float)hz, wx, wy, wz);
-                ex = (float)wx + fx * eyeForward;
-                ey = (float)wy + fy * eyeForward;
-                ez = (float)wz + eyeUp + fz * eyeForward;
+                ex = (float)wx + fxh * eyeForward;
+                ey = (float)wy + fyh * eyeForward;
+                ez = (float)wz + eyeUp;
             }
             else
             {
@@ -307,9 +308,9 @@ public class CustomFPV : Script
                         float s = leadCap / mag;
                         lx *= s; ly *= s; lz *= s;
                     }
-                    ex = head.X + fx * eyeForward + lx;
-                    ey = head.Y + fy * eyeForward + ly;
-                    ez = head.Z + eyeUp + fz * eyeForward + lz;
+                    ex = head.X + fxh * eyeForward + lx;
+                    ey = head.Y + fyh * eyeForward + ly;
+                    ez = head.Z + eyeUp + lz;
                 }
             }
 
