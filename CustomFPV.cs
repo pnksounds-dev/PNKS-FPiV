@@ -151,8 +151,7 @@ public class CustomFPV : Script
         {
             s += (i == menuIdx ? "> " : "  ") + Names[i] + " = " + GetVal(i).ToString("0.###", CultureInfo.InvariantCulture) + "\n";
         }
-        s += "fpv is " + (active ? "ON" : "OFF") + "
-fov " + dbgFov.ToString("0.#", CultureInfo.InvariantCulture) + " armed " + (dbgArmed ? "Y" : "N") + " corr " + dbgCorr.ToString("0.##", CultureInfo.InvariantCulture);
+        s += "fpv is " + (active ? "ON" : "OFF") + "\nfov " + dbgFov.ToString("0.#", CultureInfo.InvariantCulture) + " armed " + (dbgArmed ? "Y" : "N") + " corr " + dbgCorr.ToString("0.##", CultureInfo.InvariantCulture);
         try { Game.DisplayText(s, 250); } catch { }
     }
 
