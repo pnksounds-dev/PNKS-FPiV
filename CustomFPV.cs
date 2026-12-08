@@ -12,7 +12,7 @@ using GTA.Native;
 public class CustomFPV : Script
 {
     int cam; bool active;
-    float eyeForward = 0.18f, eyeUp = 0.02f, fovOverride = 0f, nearClip = 0.08f, velocityLead = 0.03f, leadCap = 0.25f, zoomAimFov = 42f;
+    float eyeForward = 0.18f, eyeUp = 0.02f, fovOverride = 0f, nearClip = 0.08f, velocityLead = 0.03f, leadCap = 0.25f, zoomAimFov = 42f, aimRight = 0f;
     string log;
     readonly string iniPath;
 
@@ -21,8 +21,8 @@ public class CustomFPV : Script
 
     // menu state
     bool menuOpen; int menuIdx; long pDownAt; bool pHeld;
-    static readonly string[] Names = { "eyeForward", "eyeUp", "fov", "nearClip", "velocityLead", "leadCap", "zoomAimFov" };
-    static readonly float[] Steps = { 0.01f, 0.01f, 1f, 0.01f, 0.005f, 0.05f, 1f };
+    static readonly string[] Names = { "eyeForward", "eyeUp", "fov", "nearClip", "velocityLead", "leadCap", "zoomAimFov", "aimRight" };
+    static readonly float[] Steps = { 0.01f, 0.01f, 1f, 0.01f, 0.005f, 0.05f, 1f, 0.005f };
 
     public CustomFPV()
     {
@@ -50,7 +50,8 @@ public class CustomFPV : Script
             case 3: return nearClip;
             case 4: return velocityLead;
             case 5: return leadCap;
-            default: return zoomAimFov;
+            case 6: return zoomAimFov;
+            default: return aimRight;
         }
     }
 
@@ -64,7 +65,8 @@ public class CustomFPV : Script
             case 3: nearClip = v; break;
             case 4: velocityLead = v; break;
             case 5: leadCap = v; break;
-            default: zoomAimFov = v; break;
+            case 6: zoomAimFov = v; break;
+            default: aimRight = v; break;
         }
     }
 
@@ -263,15 +265,15 @@ public class CustomFPV : Script
                     Log("car anchor calibrated");
                 }
                 GTA.Native.Pointer wx = typeof(float), wy = typeof(float), wz = typeof(float);
-                // push the eye forward of the face inside the cabin, along the aim direction
+                // head position in car-local space, rigidly converted back to world each frame,
+                // THEN the aim-direction offsets applied in world space (v4 mixed the frames = inside-head bug)
                 Vector3 headNow = me.GetBonePosition(Bone.Head);
                 GTA.Native.Pointer hx = typeof(float), hy = typeof(float), hz = typeof(float);
                 Function.Call("GET_OFFSET_FROM_CAR_GIVEN_WORLD_COORDS", car, headNow.X, headNow.Y, headNow.Z, hx, hy, hz);
-                float fwdX = (float)hx + fx * eyeForward - (float)hx; // placeholder, resolved below
-                Function.Call("GET_OFFSET_FROM_CAR_IN_WORLD_COORDS", car,
-                    (float)hx + fx * eyeForward, (float)hy + fy * eyeForward, (float)hz + eyeUp + fz * eyeForward,
-                    wx, wy, wz);
-                ex = (float)wx; ey = (float)wy; ez = (float)wz;
+                Function.Call("GET_OFFSET_FROM_CAR_IN_WORLD_COORDS", car, (float)hx, (float)hy, (float)hz, wx, wy, wz);
+                ex = (float)wx + fx * eyeForward;
+                ey = (float)wy + fy * eyeForward;
+                ez = (float)wz + eyeUp + fz * eyeForward;
             }
             else
             {
@@ -310,6 +312,10 @@ public class CustomFPV : Script
                     ez = head.Z + eyeUp + fz * eyeForward + lz;
                 }
             }
+
+            // lateral calibration: shift eye perpendicular to aim (aimRight menu tunable)
+            float rxv = (float)Math.Cos(h), ryv = (float)Math.Sin(h);
+            ex += rxv * aimRight; ey += ryv * aimRight;
 
             Function.Call("ACTIVATE_SCRIPTED_CAMS", true, true);
             Function.Call("SET_CAM_ACTIVE", cam, true);
