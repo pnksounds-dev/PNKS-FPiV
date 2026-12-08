@@ -12,7 +12,8 @@ using GTA.Native;
 public class CustomFPV : Script
 {
     int cam; bool active;
-    float eyeForward = 0.18f, eyeUp = 0.02f, fovOverride = 0f, nearClip = 0.08f, velocityLead = 0.03f, leadCap = 0.25f, zoomAimFov = 42f, aimRight = 0f;
+    float eyeForward = 0.18f, eyeUp = 0.02f, fovOverride = 0f, nearClip = 0.08f, velocityLead = 0.03f, leadCap = 0.25f, zoomAimFov = 42f, aimRight = 0f, lockMode = 0f, lockAngle = 75f;
+    float yawOffset0; bool yawSynced;
     string log;
     readonly string iniPath;
 
@@ -21,8 +22,8 @@ public class CustomFPV : Script
 
     // menu state
     bool menuOpen; int menuIdx; long pDownAt; bool pHeld;
-    static readonly string[] Names = { "eyeForward", "eyeUp", "fov", "nearClip", "velocityLead", "leadCap", "zoomAimFov", "aimRight" };
-    static readonly float[] Steps = { 0.01f, 0.01f, 1f, 0.01f, 0.005f, 0.05f, 1f, 0.005f };
+    static readonly string[] Names = { "eyeForward", "eyeUp", "fov", "nearClip", "velocityLead", "leadCap", "zoomAimFov", "aimRight", "lockMode", "lockAngle" };
+    static readonly float[] Steps = { 0.01f, 0.01f, 1f, 0.01f, 0.005f, 0.05f, 1f, 0.005f, 1f, 5f };
 
     public CustomFPV()
     {
@@ -51,7 +52,9 @@ public class CustomFPV : Script
             case 4: return velocityLead;
             case 5: return leadCap;
             case 6: return zoomAimFov;
-            default: return aimRight;
+            case 7: return aimRight;
+            case 8: return lockMode;
+            default: return lockAngle;
         }
     }
 
@@ -66,7 +69,9 @@ public class CustomFPV : Script
             case 4: velocityLead = v; break;
             case 5: leadCap = v; break;
             case 6: zoomAimFov = v; break;
-            default: aimRight = v; break;
+            case 7: aimRight = v; break;
+            case 8: lockMode = v < 0f ? 2f : (v > 2f ? 0f : v); break;
+            default: lockAngle = v; break;
         }
     }
 
@@ -161,6 +166,7 @@ public class CustomFPV : Script
             Function.Call("ACTIVATE_SCRIPTED_CAMS", true, true);
             active = true;
             anchorValid = false;
+            yawSynced = false;
             Log("fpv ON");
         }
         catch (Exception e) { Log("start error: " + e.Message); }
@@ -216,6 +222,24 @@ public class CustomFPV : Script
         catch { return 0; }
     }
 
+    float HeadingOf(Ped me)
+    {
+        try
+        {
+            GTA.Native.Pointer hd = typeof(float);
+            Function.Call("GET_CHAR_HEADING", me, hd);
+            return (float)hd;
+        }
+        catch { return 0f; }
+    }
+
+    static float Norm180(float a)
+    {
+        while (a > 180f) a -= 360f;
+        while (a < -180f) a += 360f;
+        return a;
+    }
+
     void OnTick(object sender, EventArgs e)
     {
         if (menuOpen) DrawMenu();
@@ -231,6 +255,29 @@ public class CustomFPV : Script
             GTA.Native.Pointer rx = typeof(float), ry = typeof(float), rz = typeof(float);
             Function.Call("GET_CAM_ROT", gc, rx, ry, rz);
             float ax = (float)rx, ay = (float)ry, az = (float)rz;
+
+            // neck lock: deviation between camera yaw and body heading, self-calibrated at activation
+            if ((int)lockMode != 0)
+            {
+                float hd = HeadingOf(me);
+                if (!yawSynced) { yawOffset0 = Norm180(az - hd); yawSynced = true; }
+                float dev = Norm180(az - hd - yawOffset0);
+                if ((int)lockMode == 2)
+                {
+                    // hard: clamp the view inside the cone - use WASD to turn the body past it
+                    if (dev > lockAngle) az = hd + yawOffset0 + lockAngle;
+                    else if (dev < -lockAngle) az = hd + yawOffset0 - lockAngle;
+                }
+                else
+                {
+                    // semi: the body is dragged around to follow the camera at the cone edge
+                    if (dev > lockAngle || dev < -lockAngle)
+                    {
+                        float newHd = az - yawOffset0 - (dev > 0f ? lockAngle : -lockAngle);
+                        try { Function.Call("SET_CHAR_HEADING", me, newHd); } catch { }
+                    }
+                }
+            }
 
             float fov = fovOverride;
             if (fov < 1f)
