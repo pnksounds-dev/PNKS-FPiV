@@ -169,8 +169,6 @@ public class CustomFPV : Script
             if (cam == 0) { Log("CREATE_CAM failed"); return; }
             Function.Call("SET_CAM_ACTIVE", cam, true);
             Function.Call("SET_CAM_PROPAGATE", cam, true);
-            if (dbgArmed) { az += aimYawDeg; ax += aimPitchDeg; }
-
             Function.Call("ACTIVATE_SCRIPTED_CAMS", true, true);
             active = true;
             anchorValid = false;
@@ -390,6 +388,8 @@ public class CustomFPV : Script
                 dbgCorr = Norm180(az - azBefore);
             }
             else dbgCorr = 0f;
+
+            if (dbgArmed) { az += aimYawDeg; ax += aimPitchDeg; }
 
             // lateral calibration: shift eye perpendicular to aim (aimRight menu tunable)
             float rxv = (float)Math.Cos(h), ryv = (float)Math.Sin(h);
