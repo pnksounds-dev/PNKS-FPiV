@@ -12,7 +12,7 @@ using GTA.Native;
 public class CustomFPV : Script
 {
     int cam; bool active;
-    float eyeForward = 0.18f, eyeUp = 0.02f, fovOverride = 0f, nearClip = 0.08f, velocityLead = 0.03f, leadCap = 0.25f, zoomAimFov = 42f, aimRight = 0f, lockMode = 1f, lockAngle = 75f, vergenceDepth = 50f;
+    float eyeForward = 0.18f, eyeUp = 0.02f, fovOverride = 0f, nearClip = 0.08f, velocityLead = 0.03f, leadCap = 0.25f, zoomAimFov = 42f, aimRight = 0f, lockMode = 1f, lockAngle = 75f, vergenceDepth = 50f, aimYawDeg = 0f, aimPitchDeg = 0f;
     float yawOffset0; bool yawSynced; float dbgFov, dbgCorr; bool dbgArmed;
     string log;
     readonly string iniPath;
@@ -22,8 +22,8 @@ public class CustomFPV : Script
 
     // menu state
     bool menuOpen; int menuIdx; long pDownAt; bool pHeld;
-    static readonly string[] Names = { "eyeForward", "eyeUp", "fov", "nearClip", "velocityLead", "leadCap", "zoomAimFov", "aimRight", "lockMode", "lockAngle", "vergenceDepth" };
-    static readonly float[] Steps = { 0.01f, 0.01f, 1f, 0.01f, 0.005f, 0.05f, 1f, 0.005f, 1f, 5f, 5f };
+    static readonly string[] Names = { "eyeForward", "eyeUp", "fov", "nearClip", "velocityLead", "leadCap", "zoomAimFov", "aimRight", "lockMode", "lockAngle", "vergenceDepth", "aimYawDeg", "aimPitchDeg" };
+    static readonly float[] Steps = { 0.01f, 0.01f, 1f, 0.01f, 0.005f, 0.05f, 1f, 0.005f, 1f, 5f, 5f, 0.1f, 0.1f };
 
     public CustomFPV()
     {
@@ -55,7 +55,9 @@ public class CustomFPV : Script
             case 7: return aimRight;
             case 8: return lockMode;
             case 9: return lockAngle;
-            default: return vergenceDepth;
+            case 10: return vergenceDepth;
+            case 11: return aimYawDeg;
+            default: return aimPitchDeg;
         }
     }
 
@@ -73,7 +75,9 @@ public class CustomFPV : Script
             case 7: aimRight = v; break;
             case 8: lockMode = v < 0f ? 2f : (v > 2f ? 0f : v); break;
             case 9: lockAngle = v; break;
-            default: vergenceDepth = v; break;
+            case 10: vergenceDepth = v; break;
+            case 11: aimYawDeg = v; break;
+            default: aimPitchDeg = v; break;
         }
     }
 
@@ -165,6 +169,8 @@ public class CustomFPV : Script
             if (cam == 0) { Log("CREATE_CAM failed"); return; }
             Function.Call("SET_CAM_ACTIVE", cam, true);
             Function.Call("SET_CAM_PROPAGATE", cam, true);
+            if (dbgArmed) { az += aimYawDeg; ax += aimPitchDeg; }
+
             Function.Call("ACTIVATE_SCRIPTED_CAMS", true, true);
             active = true;
             anchorValid = false;
