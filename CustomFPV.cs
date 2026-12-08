@@ -13,7 +13,7 @@ public class CustomFPV : Script
 {
     int cam; bool active;
     float eyeForward = 0.18f, eyeUp = 0.02f, fovOverride = 0f, nearClip = 0.08f, velocityLead = 0.03f, leadCap = 0.25f, zoomAimFov = 42f, aimRight = 0f, lockMode = 1f, lockAngle = 75f, vergenceDepth = 50f;
-    float yawOffset0; bool yawSynced;
+    float yawOffset0; bool yawSynced; float dbgFov, dbgCorr; bool dbgArmed;
     string log;
     readonly string iniPath;
 
@@ -151,7 +151,8 @@ public class CustomFPV : Script
         {
             s += (i == menuIdx ? "> " : "  ") + Names[i] + " = " + GetVal(i).ToString("0.###", CultureInfo.InvariantCulture) + "\n";
         }
-        s += "fpv is " + (active ? "ON" : "OFF");
+        s += "fpv is " + (active ? "ON" : "OFF") + "
+fov " + dbgFov.ToString("0.#", CultureInfo.InvariantCulture) + " armed " + (dbgArmed ? "Y" : "N") + " corr " + dbgCorr.ToString("0.##", CultureInfo.InvariantCulture);
         try { Game.DisplayText(s, 250); } catch { }
     }
 
@@ -288,6 +289,7 @@ public class CustomFPV : Script
                 Function.Call("GET_CAM_FOV", gc, fv);
                 fov = (float)fv;
                 if (fov < 1f) fov = 60f;
+                dbgFov = fov;
             }
 
             double h = az * Math.PI / 180.0;
@@ -365,8 +367,10 @@ public class CustomFPV : Script
 
             // vergence correction while armed: bullets fly along the game camera's aim ray and
             // pass through one exact point at vergenceDepth - rotate the view to centre that point
-            if (Armed(me))
+            dbgArmed = Armed(me);
+            if (dbgArmed)
             {
+                float azBefore = az;
                 GTA.Native.Pointer cpx = typeof(float), cpy = typeof(float), cpz = typeof(float);
                 Function.Call("GET_CAM_POS", gc, cpx, cpy, cpz);
                 float gx = (float)cpx, gy = (float)cpy, gz2 = (float)cpz;
@@ -378,7 +382,9 @@ public class CustomFPV : Script
                     az = (float)(Math.Atan2(-dx, dy) * 180.0 / Math.PI);
                     ax = (float)(Math.Asin(dz / dl) * 180.0 / Math.PI);
                 }
+                dbgCorr = Norm180(az - azBefore);
             }
+            else dbgCorr = 0f;
 
             // lateral calibration: shift eye perpendicular to aim (aimRight menu tunable)
             float rxv = (float)Math.Cos(h), ryv = (float)Math.Sin(h);
