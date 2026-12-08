@@ -13,7 +13,7 @@ public class CustomFPV : Script
 {
     int cam; bool active;
     float eyeForward = 0.18f, eyeUp = 0.02f, fovOverride = 0f, nearClip = 0.08f, velocityLead = 0.03f, leadCap = 0.25f, zoomAimFov = 42f, aimRight = 0f, lockMode = 1f, lockAngle = 75f, vergenceDepth = 50f, aimYawDeg = 0f, aimPitchDeg = 0f, snapBlend = 0f;
-    float yawOffset0; bool yawSynced; float dbgFov, dbgCorr; bool dbgArmed;
+    float yawOffset0; bool yawSynced; float dbgFov, dbgCorr; bool dbgArmed; int lastVTick;
     string log;
     readonly string iniPath;
 
@@ -114,8 +114,17 @@ public class CustomFPV : Script
         catch (Exception e) { Log("ini error: " + e.Message); }
     }
 
+    void OnVKey()
+    {
+        int now = Environment.TickCount;
+        if (active) { Stop(); return; }
+        if (now - lastVTick < 450) { Start(); }
+        lastVTick = now;
+    }
+
     void OnKeyDown(object sender, GTA.KeyEventArgs e)
     {
+        if (e.Key == System.Windows.Forms.Keys.V) { OnVKey(); return; }
         if (e.Key == System.Windows.Forms.Keys.P)
         {
             if (!pHeld) { pHeld = true; pDownAt = Environment.TickCount; }
