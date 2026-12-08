@@ -335,7 +335,16 @@ public class CustomFPV : Script
                 anchorValid = false;
                 Vector3 head = me.GetBonePosition(Bone.Head);
 
-                bool zooming = Armed(me) && fovOverride < 1f ? false : (Armed(me) && fov < zoomAimFov && fov > 5f);
+                bool zooming = false;
+                if (Armed(me))
+                {
+                    GTA.Native.Pointer zcx = typeof(float), zcy = typeof(float), zcz = typeof(float);
+                    Function.Call("GET_CAM_POS", gc, zcx, zcy, zcz);
+                    float zdx = (float)zcx - me.Position.X, zdy = (float)zcy - me.Position.Y, zdz2 = (float)zcz - me.Position.Z;
+                    float cdist = (float)Math.Sqrt(zdx * zdx + zdy * zdy + zdz2 * zdz2);
+                    float aimDist = zoomAimFov > 20f ? 2.2f : zoomAimFov;
+                    zooming = cdist < aimDist;
+                }
                 if (zooming)
                 {
                     // genuine aim-down-sights: the vanilla camera zooms in - detected via fov.
