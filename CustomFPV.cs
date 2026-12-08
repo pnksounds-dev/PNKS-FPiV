@@ -117,8 +117,7 @@ public class CustomFPV : Script
     void OnVKey()
     {
         int now = Environment.TickCount;
-        if (active) { Stop(); return; }
-        if (now - lastVTick < 450) { Start(); }
+        if (now - lastVTick < 450) { if (active) Stop(); else Start(); }
         lastVTick = now;
     }
 
